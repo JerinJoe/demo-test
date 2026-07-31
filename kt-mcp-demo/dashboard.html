@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>KT Demo - Live Ticket Board</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #0b0f14;
+    --card: #161c24;
+    --border: #2a3340;
+    --text: #e6edf3;
+    --muted: #8b98a5;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, Segoe UI, Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    padding: 24px;
+  }
+  h1 {
+    font-size: 20px;
+    margin: 0 0 4px;
+  }
+  .sub {
+    color: var(--muted);
+    margin-bottom: 24px;
+    font-size: 13px;
+  }
+  .board {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
+  }
+  .column {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 12px;
+    min-height: 300px;
+  }
+  .column h2 {
+    font-size: 13px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--muted);
+    margin: 0 0 12px;
+  }
+  .card {
+    background: #1e2732;
+    border: 1px solid var(--border);
+    border-left: 4px solid #4a5568;
+    border-radius: 8px;
+    padding: 10px 12px;
+    margin-bottom: 10px;
+    animation: pop 0.25s ease-out;
+  }
+  .card.high { border-left-color: #f85149; }
+  .card.medium { border-left-color: #d29922; }
+  .card.low { border-left-color: #3fb950; }
+  .card .id { font-size: 11px; color: var(--muted); }
+  .card .title { font-weight: 600; margin: 2px 0 4px; }
+  .card .desc { font-size: 12px; color: var(--muted); }
+  .empty { color: var(--muted); font-size: 13px; font-style: italic; }
+  @keyframes pop {
+    from { transform: scale(0.95); opacity: 0; }
+    to { transform: scale(1); opacity: 1; }
+  }
+</style>
+</head>
+<body>
+  <h1>Live Ticket Board</h1>
+  <div class="sub">Polling /api/tickets every 2s - ask Claude to create, update, or list tickets and watch this update.</div>
+  <div class="board">
+    <div class="column"><h2>Open</h2><div id="col-open"></div></div>
+    <div class="column"><h2>In Progress</h2><div id="col-in_progress"></div></div>
+    <div class="column"><h2>Done</h2><div id="col-done"></div></div>
+  </div>
+
+<script>
+  function renderCard(t) {
+    const div = document.createElement("div");
+    div.className = "card " + (t.priority || "medium");
+    div.innerHTML = `
+      <div class="id">${t.ticket_id}</div>
+      <div class="title">${t.title}</div>
+      <div class="desc">${t.description || ""}</div>
+    `;
+    return div;
+  }
+
+  async function refresh() {
+    try {
+      const res = await fetch("/api/tickets", { cache: "no-store" });
+      const data = await res.json();
+      const columns = { open: [], in_progress: [], done: [] };
+      for (const t of data.tickets) {
+        (columns[t.status] || columns.open).push(t);
+      }
+      for (const status of Object.keys(columns)) {
+        const col = document.getElementById("col-" + status);
+        col.innerHTML = "";
+        if (columns[status].length === 0) {
+          col.innerHTML = '<div class="empty">Nothing here yet</div>';
+        }
+        for (const t of columns[status]) col.appendChild(renderCard(t));
+      }
+    } catch (e) {
+      console.error("Failed to refresh tickets", e);
+    }
+  }
+
+  refresh();
+  setInterval(refresh, 2000);
+</script>
+</body>
+</html>
